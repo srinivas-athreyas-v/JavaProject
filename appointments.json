@@ -1,0 +1,3 @@
+[
+  {"id":1,"doctorId":1,"patientId":1,"date":"2026-11-30","time":"10:00","reason":"Checkup","status":"BOOKED"}
+]

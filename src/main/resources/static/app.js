@@ -23,40 +23,63 @@ function render(){
   ].map(([k,v])=>`<div class="stat"><strong>${v}</strong>${k}</div>`).join('');
 
   $('doctorsBody').innerHTML = doctors.map(d=>`<tr>
-    <td>${d.id}</td><td>${esc(d.name)}</td><td>${esc(d.specialization)}</td>
+    <td>${Number(d.id)}</td><td>${esc(d.name)}</td><td>${esc(d.specialization)}</td>
     <td>${esc(d.email)}<div class="muted">${esc(d.phone)}</div></td>
     <td>${esc(d.availability||'-')}</td>
     <td><span class="pill ${d.available?'ok':'bad'}">${d.available?'Available':'Unavailable'}</span></td>
     <td class="row-actions">
-      <button class="small secondary" onclick="editDoctor(${d.id})">Edit</button>
-      <button class="small" onclick="toggleAvail(${d.id}, ${!d.available})">${d.available?'Set Unavailable':'Set Available'}</button>
-      <button class="small danger" onclick="delDoctor(${d.id})">Delete</button>
+      <button type="button" class="small secondary" data-action="edit-doctor" data-id="${Number(d.id)}">Edit</button>
+      <button type="button" class="small" data-action="toggle-doctor" data-id="${Number(d.id)}" data-available="${!d.available}">${d.available?'Set Unavailable':'Set Available'}</button>
+      <button type="button" class="small danger" data-action="delete-doctor" data-id="${Number(d.id)}">Delete</button>
     </td></tr>`).join('') || '<tr><td colspan="7" class="muted">No doctors added yet.</td></tr>';
 
   $('patientsBody').innerHTML = patients.map(p=>`<tr>
-    <td>${p.id}</td><td>${esc(p.name)}</td><td>${p.age}</td><td>${esc(p.gender)}</td>
+    <td>${Number(p.id)}</td><td>${esc(p.name)}</td><td>${Number(p.age)}</td><td>${esc(p.gender)}</td>
     <td>${esc(p.email)}<div class="muted">${esc(p.phone)}</div></td>
     <td class="row-actions">
-      <button class="small secondary" onclick="editPatient(${p.id})">Edit</button>
-      <button class="small danger" onclick="delPatient(${p.id})">Delete</button>
+      <button type="button" class="small secondary" data-action="edit-patient" data-id="${Number(p.id)}">Edit</button>
+      <button type="button" class="small danger" data-action="delete-patient" data-id="${Number(p.id)}">Delete</button>
     </td></tr>`).join('') || '<tr><td colspan="6" class="muted">No patients added yet.</td></tr>';
 
   const dMap = Object.fromEntries(doctors.map(d=>[d.id,d]));
   const pMap = Object.fromEntries(patients.map(p=>[p.id,p]));
   $('apptsBody').innerHTML = appts.map(a=>{ const d=dMap[a.doctorId], p=pMap[a.patientId];
     return `<tr>
-      <td>${a.id}</td><td>${esc(p?p.name:'Unknown')} <span class="muted">#${a.patientId}</span></td>
+      <td>${Number(a.id)}</td><td>${esc(p?p.name:'Unknown')} <span class="muted">#${Number(a.patientId)}</span></td>
       <td>${esc(d?d.name:'Unknown')} <span class="muted">${esc(d?d.specialization:'')}</span></td>
       <td>${esc(a.date)}</td><td>${esc(a.time)}</td><td>${esc(a.reason||'-')}</td>
       <td><span class="pill ${a.status==='BOOKED'?'ok':'neutral'}">${esc(a.status)}</span></td>
       <td class="row-actions">
-        ${a.status==='BOOKED'?`<button class="small secondary" onclick="cancelAppt(${a.id})">Cancel</button>`:''}
-        <button class="small danger" onclick="delAppt(${a.id})">Delete</button>
+        ${a.status==='BOOKED'?`<button type="button" class="small secondary" data-action="cancel-appt" data-id="${Number(a.id)}">Cancel</button>`:''}
+        <button type="button" class="small danger" data-action="delete-appt" data-id="${Number(a.id)}">Delete</button>
       </td></tr>`; }).join('') || '<tr><td colspan="8" class="muted">No appointments yet.</td></tr>';
 
-  $('apptPatient').innerHTML = '<option value="">Select patient</option>' + patients.map(p=>`<option value="${p.id}">${esc(p.name)} (#${p.id})</option>`).join('');
-  $('apptDoctor').innerHTML = '<option value="">Select available doctor</option>' + doctors.filter(d=>d.available).map(d=>`<option value="${d.id}">${esc(d.name)} - ${esc(d.specialization)}</option>`).join('');
+  $('apptPatient').innerHTML = '<option value="">Select patient</option>' + patients.map(p=>`<option value="${Number(p.id)}">${esc(p.name)} (#${Number(p.id)})</option>`).join('');
+  $('apptDoctor').innerHTML = '<option value="">Select available doctor</option>' + doctors.filter(d=>d.available).map(d=>`<option value="${Number(d.id)}">${esc(d.name)} - ${esc(d.specialization)}</option>`).join('');
 }
+
+$('doctorsBody').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-action]');
+  if (!btn) return;
+  const id = Number(btn.dataset.id);
+  if (btn.dataset.action === 'edit-doctor') editDoctor(id);
+  else if (btn.dataset.action === 'toggle-doctor') toggleAvail(id, btn.dataset.available === 'true');
+  else if (btn.dataset.action === 'delete-doctor') delDoctor(id);
+});
+$('patientsBody').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-action]');
+  if (!btn) return;
+  const id = Number(btn.dataset.id);
+  if (btn.dataset.action === 'edit-patient') editPatient(id);
+  else if (btn.dataset.action === 'delete-patient') delPatient(id);
+});
+$('apptsBody').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-action]');
+  if (!btn) return;
+  const id = Number(btn.dataset.id);
+  if (btn.dataset.action === 'cancel-appt') cancelAppt(id);
+  else if (btn.dataset.action === 'delete-appt') delAppt(id);
+});
 
 $('doctorForm').addEventListener('submit', async e=>{
   e.preventDefault();

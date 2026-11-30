@@ -26,9 +26,25 @@ public class SupabaseStore implements HospitalStore {
     public SupabaseStore(String url, String key) {
         String u = url == null ? "" : url.trim();
         while (u.endsWith("/")) u = u.substring(0, u.length() - 1);
-        if (u.isEmpty()) throw new IllegalArgumentException("SUPABASE_URL is empty");
+        if (u.isEmpty() || u.contains("YOUR_PROJECT.supabase.co")) {
+            throw new IllegalArgumentException("SUPABASE_URL is missing or still uses the example placeholder");
+        }
+        URI parsed;
+        try {
+            parsed = URI.create(u);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("SUPABASE_URL is not a valid URI");
+        }
+        String scheme = parsed.getScheme() == null ? "" : parsed.getScheme().toLowerCase();
+        String host = parsed.getHost() == null ? "" : parsed.getHost().toLowerCase();
+        boolean isLocal = "localhost".equals(host) || "127.0.0.1".equals(host) || "::1".equals(host);
+        if (!"https".equals(scheme) && !("http".equals(scheme) && isLocal)) {
+            throw new IllegalArgumentException("SUPABASE_URL must use https:// (http:// is only allowed for localhost)");
+        }
         String k = key == null ? "" : key.trim();
-        if (k.isEmpty()) throw new IllegalArgumentException("SUPABASE_SERVICE_KEY is empty");
+        if (k.isEmpty() || "your-supabase-service-role-key".equals(k)) {
+            throw new IllegalArgumentException("SUPABASE_SERVICE_KEY is missing or still uses the example placeholder");
+        }
         this.base = u + "/rest/v1/";
         this.key = k;
         this.client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();

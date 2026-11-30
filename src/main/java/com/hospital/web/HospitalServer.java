@@ -1,7 +1,8 @@
 package com.hospital.web;
 
 import com.hospital.model.*;
-import com.hospital.store.DataStore;
+import com.hospital.store.HospitalStore;
+import com.hospital.store.SupabaseStore;
 import com.sun.net.httpserver.*;
 import java.io.*;
 import java.net.InetSocketAddress;
@@ -11,12 +12,18 @@ import java.nio.file.*;
 import java.util.*;
 
 public class HospitalServer {
-    private final DataStore store;
+    private final HospitalStore store;
     private final HttpServer server;
     private final Path staticDir;
 
-    public HospitalServer(int port, Path dataDir, Path staticDir) throws IOException {
-        this.store = new DataStore(dataDir);
+    public HospitalServer(int port, Path staticDir) throws IOException {
+        Map<String, String> dotEnv = loadDotEnv(Paths.get(".env"));
+        String url = env(dotEnv, "SUPABASE_URL");
+        String key = env(dotEnv, "SUPABASE_SERVICE_KEY");
+        if (url.isBlank() || key.isBlank()) {
+            throw new IllegalStateException("Set SUPABASE_URL and SUPABASE_SERVICE_KEY (via environment or .env) before starting the server");
+        }
+        this.store = new SupabaseStore(url, key);
         this.staticDir = staticDir;
         server = HttpServer.create(new InetSocketAddress(port), 0);
         server.createContext("/api/doctors", this::handleDoctors);
@@ -51,7 +58,8 @@ public class HospitalServer {
                 sendJson(ex,200,JsonUtil.ok("Doctor deleted")); return;
             }
             sendJson(ex,405,JsonUtil.error("Method not allowed"));
-        } catch (Exception e) { err(ex,e); }
+        } catch (IllegalArgumentException iae) { sendJson(ex,400,JsonUtil.error(iae.getMessage())); }
+        catch (Exception e) { err(ex,e); }
     }
 
     private void handlePatients(HttpExchange ex) throws IOException {
@@ -78,7 +86,8 @@ public class HospitalServer {
                 sendJson(ex,200,JsonUtil.ok("Patient deleted")); return;
             }
             sendJson(ex,405,JsonUtil.error("Method not allowed"));
-        } catch (Exception e) { err(ex,e); }
+        } catch (IllegalArgumentException iae) { sendJson(ex,400,JsonUtil.error(iae.getMessage())); }
+        catch (Exception e) { err(ex,e); }
     }
 
     private void handleAppointments(HttpExchange ex) throws IOException {
@@ -157,13 +166,40 @@ public class HospitalServer {
         return "application/octet-stream";
     }
 
+    private static String env(Map<String, String> dotEnv, String name) {
+        String val = System.getenv(name);
+        if (val != null && !val.isBlank()) return val.trim();
+        return dotEnv.getOrDefault(name, "").trim();
+    }
+
+    private static Map<String, String> loadDotEnv(Path path) {
+        Map<String, String> map = new HashMap<>();
+        if (!Files.isRegularFile(path)) return map;
+        try {
+            for (String rawLine : Files.readAllLines(path, StandardCharsets.UTF_8)) {
+                String line = rawLine.trim();
+                if (line.isEmpty() || line.startsWith("#")) continue;
+                if (line.startsWith("export ")) line = line.substring(7).trim();
+                int eq = line.indexOf('=');
+                if (eq <= 0) continue;
+                String k = line.substring(0, eq).trim();
+                String v = line.substring(eq + 1).trim();
+                if (v.length() >= 2 && ((v.startsWith("\"") && v.endsWith("\"")) || (v.startsWith("'") && v.endsWith("'")))) {
+                    v = v.substring(1, v.length() - 1);
+                }
+                map.put(k, v);
+            }
+        } catch (IOException ignored) {
+        }
+        return map;
+    }
+
     public static void main(String[] args) throws Exception {
         int port = 8080;
         for (int i=0;i<args.length-1;i++) if ("--port".equals(args[i])) port = Integer.parseInt(args[i+1]);
         Path base = Paths.get("").toAbsolutePath();
-        Path dataDir = base.resolve("data");
         Path staticDir = base.resolve("src/main/resources/static");
         if (!Files.exists(staticDir)) staticDir = base.resolve("static");
-        new HospitalServer(port, dataDir, staticDir).start();
+        new HospitalServer(port, staticDir).start();
     }
 }

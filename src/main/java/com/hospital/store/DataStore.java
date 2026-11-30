@@ -7,7 +7,7 @@ import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
-public class DataStore {
+public class DataStore implements HospitalStore {
     private final Path dir;
     private final Path doctorsFile;
     private final Path patientsFile;
